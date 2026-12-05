@@ -35,3 +35,6 @@ evals/baseline.json
 # OS
 .DS_Store
 Thumbs.db
+
+# Output of scripts/run_real_eval.py
+evals/real_run/

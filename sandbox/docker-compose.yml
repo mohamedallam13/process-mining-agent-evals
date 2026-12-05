@@ -15,14 +15,8 @@ services:
     cpus: "2.0"
     pids_limit: 100
     volumes:
-      - results:/app/evals/results:rw
+      # Host results dir (relative to this file). It must be writable by UID 1000 inside the
+      # container: `make sandbox` and the CI job run `chmod a+rwx evals/results` first.
+      - ../evals/results:/app/evals/results:rw
     environment:
       - PYTHONUNBUFFERED=1
-
-volumes:
-  results:
-    driver: local
-    driver_opts:
-      type: none
-      o: bind,uid=1000,gid=1000
-      device: ${PWD}/../evals/results

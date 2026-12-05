@@ -148,3 +148,39 @@ def test_bottleneck_still_matches_bottleneck():
     p, r, f1 = harness._compute_precision_recall(report, ground_truth, "bottleneck_approval")
     
     assert f1 == 1.0, f"Expected F1 1.0 for bottleneck with resource, got {f1}"
+
+
+def test_split_activity_and_resource_findings_score_zero():
+    """Documented strictness: slow activity and slow agent reported as two findings scores 0."""
+    report = AnalysisReport(
+        findings=[
+            Finding(
+                issue="Bottleneck at Payment Received",
+                evidence="avg_duration_minutes: 543",
+                root_cause="slow step",
+                recommendation="investigate",
+                confidence=0.9,
+                affected_activities=["Payment Received"],
+                affected_resources=[],
+            ),
+            Finding(
+                issue="Resource Performance: Agent_D",
+                evidence="avg_duration_minutes: 900",
+                root_cause="slow agent",
+                recommendation="rebalance",
+                confidence=0.9,
+                affected_activities=[],
+                affected_resources=["Agent_D"],
+            ),
+        ],
+        summary="split",
+        metadata={},
+    )
+    ground_truth = {
+        "expected_findings": [
+            {"issue_type": "resource_issue", "affected_activity": "Payment Received", "affected_resource": "Agent_D"}
+        ]
+    }
+    harness = EvaluationHarness(None, "", "")
+    _, recall, f1 = harness._compute_precision_recall(report, ground_truth, "resource_delays")
+    assert recall == 0.0 and f1 == 0.0

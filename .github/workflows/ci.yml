@@ -78,6 +78,11 @@ jobs:
         cd sandbox
         docker compose build
     
+    - name: Make results dir writable for the container user (UID 1000)
+      run: |
+        mkdir -p evals/results
+        chmod a+rwx evals/results
+
     - name: Run sandbox evaluation
       run: |
         cd sandbox

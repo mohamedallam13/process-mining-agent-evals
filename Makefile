@@ -1,7 +1,7 @@
 .PHONY: help install test demo sandbox clean
 
 help:
-	@echo "pm-agent-evals - Process Mining Agent Evaluation Framework"
+	@echo "process-mining-agent-evals - process-mining agent and evaluation harness"
 	@echo ""
 	@echo "Available targets:"
 	@echo "  install    - Install dependencies"
@@ -31,11 +31,12 @@ held-out:
 	@echo "✅ Held-out set generated in evals/held_out/"
 
 sandbox:
+	@mkdir -p evals/results && chmod a+rwx evals/results
 	@echo "Building secure sandbox container..."
-	@cd sandbox && docker-compose build
+	@cd sandbox && docker compose build
 	@echo ""
 	@echo "Running evaluation in sandboxed environment..."
-	@cd sandbox && docker-compose run --rm pm-agent-sandbox
+	@cd sandbox && docker compose run --rm pm-agent-sandbox
 	@echo ""
 	@echo "✅ Sandbox evaluation complete!"
 

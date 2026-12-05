@@ -306,7 +306,7 @@ class EvaluationHarness:
                     resource_match = detected["resource"] is None
                 elif expected_activity is not None and expected_resource is None:
                     activity_match = expected_activity == detected["activity"]
-                    resource_match = detected["resource"] is None
+                    resource_match = True  # extra resources named on an activity-level finding are fine
                 elif expected_activity is None and expected_resource is not None:
                     activity_match = detected["activity"] is None
                     resource_match = expected_resource == detected["resource"]
@@ -666,8 +666,10 @@ class EvaluationHarness:
         print(f"Detailed results saved to {output_file}")
 
 
-    def run_held_out_evaluation(self, held_out_dir: str = "evals/held_out") -> Dict[str, Any]:
-        """Run evaluation on held-out set and compute mean/std across seeds."""
+    def run_held_out_evaluation(
+        self, held_out_dir: str = "evals/held_out", seeds: Optional[List[int]] = None
+    ) -> Dict[str, Any]:
+        """Run evaluation on held-out set and compute mean/std across seeds (optionally only `seeds`)."""
         import numpy as np
         from pathlib import Path
         
@@ -678,14 +680,19 @@ class EvaluationHarness:
         
         all_ground_truth_files = list(held_out_path.glob("*_ground_truth.json"))
         
-        seeds = set()
+        seeds_found = set()
         for gt_file in all_ground_truth_files:
             if "_seed" in gt_file.stem:
                 parts = gt_file.stem.split("_seed")
                 if len(parts) > 1:
                     seed_part = parts[1].split("_")[0]
-                    seeds.add(seed_part)
+                    seeds_found.add(seed_part)
         
+        if seeds is not None:
+            seeds = {str(s) for s in seeds} & seeds_found
+        else:
+            seeds = seeds_found
+
         if not seeds:
             print("No seed variants found in held-out set")
             return {}

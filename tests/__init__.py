@@ -1,1 +1,1 @@
-"""Tests for pm-agent-evals."""
+"""Tests for process-mining-agent-evals."""

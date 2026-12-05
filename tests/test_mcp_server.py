@@ -1,97 +1,83 @@
-"""Tests for MCP server path validation and tool execution."""
+"""Tests for the MCP server: tool list, path containment, and tool execution."""
 
-import pytest
+import asyncio
 import json
-from pathlib import Path
 import sys
-import tempfile
+from pathlib import Path
+
 import pandas as pd
+import pytest
 
 sys.path.insert(0, str(Path(__file__).parent.parent / "src"))
 
-
-def test_load_event_log_path_containment():
-    """Test that load_event_log enforces path containment with real Path logic."""
-    import asyncio
-    
-    from pm_agent_evals.mcp_server import current_log, call_tool
-    
-    with tempfile.TemporaryDirectory() as tmpdir:
-        allowed_dir = Path(tmpdir) / "evals" / "scenarios"
-        allowed_dir.mkdir(parents=True)
-        
-        test_file = allowed_dir / "test.csv"
-        df = pd.DataFrame({
-            "case_id": [1],
-            "activity": ["A"],
-            "resource": ["R1"],
-            "timestamp": pd.to_datetime(["2024-01-01"])
-        })
-        df.to_csv(test_file, index=False)
-        
-        outside_file = Path(tmpdir) / "outside.csv"
-        df.to_csv(outside_file, index=False)
-        
-        async def test_path_logic():
-            resolved_test = test_file.resolve()
-            resolved_outside = outside_file.resolve()
-            resolved_allowed = allowed_dir.resolve()
-            
-            is_test_inside = resolved_test.is_relative_to(resolved_allowed)
-            is_outside_inside = resolved_outside.is_relative_to(resolved_allowed)
-            
-            assert is_test_inside is True, f"{resolved_test} should be inside {resolved_allowed}"
-            assert is_outside_inside is False, f"{resolved_outside} should NOT be inside {resolved_allowed}"
-        
-        asyncio.run(test_path_logic())
+import pm_agent_evals.mcp_server as server
 
 
-def test_tool_definitions():
-    """Test that all PM tools are defined with correct schemas."""
-    from pm_agent_evals.mcp_server import list_tools
-    import asyncio
-    
-    async def check_tools():
-        tools = await list_tools()
-        tool_names = [t.name for t in tools]
-        
-        assert "load_event_log" in tool_names
-        assert "get_process_summary" in tool_names
-        assert "discover_dfg" in tool_names
-        assert "calculate_throughput_times" in tool_names
-        assert "detect_rework" in tool_names
-        assert "check_conformance" in tool_names
-        assert "analyze_resource_performance" in tool_names
-        
-        load_tool = next(t for t in tools if t.name == "load_event_log")
-        assert load_tool.inputSchema is not None
-        assert "file_path" in str(load_tool.inputSchema)
-    
-    asyncio.run(check_tools())
-
-
-def test_process_summary_tool():
-    """Test that get_process_summary returns valid data."""
-    import asyncio
-    from pm_agent_evals.mcp_server import current_log, call_tool
-    import pandas as pd
-    
-    async def test_summary():
-        df = pd.DataFrame({
+def _write_log(path: Path):
+    path.parent.mkdir(parents=True, exist_ok=True)
+    pd.DataFrame(
+        {
             "case_id": [1, 1, 2],
             "activity": ["A", "B", "A"],
             "resource": ["R1", "R2", "R1"],
-            "timestamp": pd.to_datetime(["2024-01-01", "2024-01-02", "2024-01-03"])
-        })
-        
-        current_log["data"] = df
-        
-        result = await call_tool("get_process_summary", {})
-        content = json.loads(result[0].text)
-        
-        assert content["num_cases"] == 2
-        assert content["num_events"] == 3
-        assert content["num_activities"] == 2
-        assert content["num_resources"] == 2
-    
-    asyncio.run(test_summary())
+            "timestamp": pd.to_datetime(["2024-01-01", "2024-01-02", "2024-01-03"]),
+        }
+    ).to_csv(path, index=False)
+
+
+@pytest.fixture(autouse=True)
+def reset_state(monkeypatch):
+    monkeypatch.setattr(server, "current_log", None)
+
+
+def test_tool_definitions():
+    tools = asyncio.run(server.list_tools())
+    names = {t.name for t in tools}
+    assert names == {
+        "load_event_log",
+        "get_process_summary",
+        "discover_dfg",
+        "calculate_throughput_times",
+        "detect_rework",
+        "check_conformance",
+        "analyze_resource_performance",
+        "compare_attribute_groups",
+    }
+    load_tool = next(t for t in tools if t.name == "load_event_log")
+    assert "file_path" in load_tool.inputSchema["properties"]
+
+
+def test_load_event_log_path_containment(tmp_path, monkeypatch):
+    monkeypatch.chdir(tmp_path)
+    inside = tmp_path / "evals" / "scenarios" / "ok.csv"
+    outside = tmp_path / "outside.csv"
+    _write_log(inside)
+    _write_log(outside)
+
+    ok = json.loads(asyncio.run(server.call_tool("load_event_log", {"file_path": str(inside)}))[0].text)
+    assert ok["status"] == "loaded" and ok["num_cases"] == 2
+
+    for bad in (str(outside), "evals/scenarios/../../outside.csv", "../../etc/passwd"):
+        res = json.loads(asyncio.run(server.call_tool("load_event_log", {"file_path": bad}))[0].text)
+        assert "within evals/scenarios" in res["error"], bad
+
+
+def test_tools_require_loaded_log():
+    res = json.loads(asyncio.run(server.call_tool("get_process_summary", {}))[0].text)
+    assert "No event log loaded" in res["error"]
+
+
+def test_process_summary_after_load(tmp_path, monkeypatch):
+    monkeypatch.chdir(tmp_path)
+    path = tmp_path / "evals" / "scenarios" / "ok.csv"
+    _write_log(path)
+
+    async def run():
+        await server.call_tool("load_event_log", {"file_path": str(path)})
+        return json.loads((await server.call_tool("get_process_summary", {}))[0].text)
+
+    content = asyncio.run(run())
+    assert content["num_cases"] == 2
+    assert content["num_events"] == 3
+    assert content["num_activities"] == 2
+    assert content["num_resources"] == 2
