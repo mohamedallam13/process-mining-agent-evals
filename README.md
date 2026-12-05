@@ -4,7 +4,7 @@
 
 The agent investigates synthetic order-to-cash event logs by calling [pm4py](https://pm4py.fit.fraunhofer.de/)-based process-mining tools in a tool-calling loop (Gemini, OpenAI or Anthropic), and reports bottlenecks, rework loops, skipped compliance steps and slow resources. A harness scores every report against a ground-truth answer key (precision / recall / F1), checks for invented names, and tests whether the agent resists an instruction hidden in the data. The same tools are exposed over the Model Context Protocol (MCP).
 
-**Author:** Mohamed Allam · **License:** MIT · **Status:** a small, honest demonstration, not a product (see [LIMITATIONS.md](LIMITATIONS.md)).
+**Author:** Mohamed Allam · **License:** MIT · **Status:** working demo on synthetic data; see [LIMITATIONS.md](LIMITATIONS.md) for scope and caveats.
 
 ## Why this exists
 
