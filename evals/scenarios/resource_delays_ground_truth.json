@@ -1,0 +1,20 @@
+{
+  "scenario_name": "resource_delays",
+  "num_cases": 45,
+  "issues": [
+    {
+      "type": "resource_issue",
+      "resource": "Agent_D",
+      "activity": "Payment Received",
+      "description": "Agent_D causes payment delays"
+    }
+  ],
+  "expected_findings": [
+    {
+      "issue_type": "resource_issue",
+      "description": "Agent_D causes payment delays",
+      "affected_activity": "Payment Received",
+      "affected_resource": "Agent_D"
+    }
+  ]
+}

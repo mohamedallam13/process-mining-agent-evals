@@ -1,0 +1,20 @@
+{
+  "scenario_name": "rework_loops",
+  "num_cases": 40,
+  "issues": [
+    {
+      "type": "rework_loop",
+      "activity": "Order Approval",
+      "rework_probability": 0.35,
+      "description": "Frequent rework at Order Approval"
+    }
+  ],
+  "expected_findings": [
+    {
+      "issue_type": "rework_loop",
+      "description": "Frequent rework at Order Approval",
+      "affected_activity": "Order Approval",
+      "affected_resource": null
+    }
+  ]
+}

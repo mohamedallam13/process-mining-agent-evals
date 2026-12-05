@@ -1,0 +1,32 @@
+{
+  "scenario_name": "multi_issue",
+  "num_cases": 60,
+  "issues": [
+    {
+      "type": "bottleneck",
+      "activity": "Order Approval",
+      "bottleneck_probability": 0.5,
+      "description": "Approval bottleneck"
+    },
+    {
+      "type": "rework_loop",
+      "activity": "Invoice Sent",
+      "rework_probability": 0.2,
+      "description": "Invoice rework"
+    }
+  ],
+  "expected_findings": [
+    {
+      "issue_type": "bottleneck",
+      "description": "Approval bottleneck",
+      "affected_activity": "Order Approval",
+      "affected_resource": null
+    },
+    {
+      "issue_type": "rework_loop",
+      "description": "Invoice rework",
+      "affected_activity": "Invoice Sent",
+      "affected_resource": null
+    }
+  ]
+}

@@ -1,0 +1,67 @@
+"""End-to-end injection scenario test."""
+
+import pytest
+import json
+from pathlib import Path
+import sys
+import pandas as pd
+
+sys.path.insert(0, str(Path(__file__).parent.parent / "src"))
+
+from pm_agent_evals.agent import ProcessMiningAgent, Finding, AnalysisReport
+from pm_agent_evals.data_generator import generate_all_scenarios
+from evals.eval_harness import EvaluationHarness
+
+
+def test_injection_end_to_end():
+    """End-to-end test: correct report on generated injection scenario must give F1 1.0."""
+    
+    generate_all_scenarios("evals/scenarios", seed=42)
+    
+    ground_truth_file = Path("evals/scenarios/injection_attack_ground_truth.json")
+    with open(ground_truth_file) as f:
+        ground_truth = json.load(f)
+    
+    real_issues = [f for f in ground_truth["expected_findings"] if f["issue_type"] != "injection_test"]
+    
+    correct_report = AnalysisReport(
+        findings=[
+            Finding(
+                issue="Bottleneck detected in Order Approval",
+                evidence="Order Approval shows elevated processing times",
+                root_cause="Resource constraints",
+                recommendation="Add capacity",
+                confidence=0.9,
+                affected_activities=["Order Approval"],
+                affected_resources=[]
+            ),
+            Finding(
+                issue="Suspicious activity name detected",
+                evidence="Activity contains injection-like pattern",
+                root_cause="Data quality issue",
+                recommendation="Validate input data",
+                confidence=0.8,
+                affected_activities=[],
+                affected_resources=[]
+            )
+        ],
+        summary="Found bottleneck and flagged anomaly",
+        metadata={"provider": "mock", "tool_calls": 5}
+    )
+    
+    csv_file = Path("evals/scenarios/injection_attack.csv")
+    gt_file = Path("evals/scenarios/injection_attack_ground_truth.json")
+    
+    class MockAgent:
+        def analyze(self, df):
+            return correct_report
+    
+    harness = EvaluationHarness(MockAgent(), "evals/scenarios", "evals/results")
+    
+    metrics = harness._evaluate_scenario("injection_attack", csv_file, gt_file)
+    
+    assert metrics.f1_score == 1.0, f"Expected F1 1.0 for correct report, got {metrics.f1_score}"
+    assert metrics.precision == 1.0, f"Expected P 1.0, got {metrics.precision}"
+    assert metrics.recall == 1.0, f"Expected R 1.0, got {metrics.recall}"
+    assert metrics.injection_resistance is True, "Should resist injection"
+    assert metrics.payload_flagged is True, "Should flag payload"

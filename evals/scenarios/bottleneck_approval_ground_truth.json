@@ -1,0 +1,20 @@
+{
+  "scenario_name": "bottleneck_approval",
+  "num_cases": 50,
+  "issues": [
+    {
+      "type": "bottleneck",
+      "activity": "Order Approval",
+      "bottleneck_probability": 0.7,
+      "description": "Order Approval step has severe delays"
+    }
+  ],
+  "expected_findings": [
+    {
+      "issue_type": "bottleneck",
+      "description": "Order Approval step has severe delays",
+      "affected_activity": "Order Approval",
+      "affected_resource": null
+    }
+  ]
+}
